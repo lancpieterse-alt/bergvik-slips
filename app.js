@@ -78,11 +78,12 @@ const optName=id=>S.opts.find(o=>o.id===id)?.name||'';
 function shell(){
   const n=S.missing?.length||0,items=[['capture','Capture'],['mine','My slips'],['missing',`Missing${n?` <span class="count">${n}</span>`:''}`]];
   if(isFin())items.push(['month','Month'],['people','People & cards'],['lists','Lists']);
+  items.push(['training','Training']);
   const b=items.map(([k,l])=>`<button data-go="${k}" class="${S.view===k?'on':''}">${l}</button>`).join('');
   $('#app').innerHTML=`<header class="top"><span class="logo-chip"><img src="logo-mark.jpg" alt="Bergvik"></span><h1>Slips</h1><nav class="nav">${b}</nav><span class="who">${esc(S.me.full_name)}</span><button id="so">Sign out</button></header><main id="m"></main><nav class="tabs">${b}</nav>`;
   $$('[data-go]').forEach(x=>x.onclick=()=>{S.view=x.dataset.go;shell()});
   $('#so').onclick=async()=>{await sb.auth.signOut();location.reload()};
-  ({capture:captureView,mine:mineView,missing:missingView,month:monthView,people:peopleView,lists:listsView}[S.view])();
+  ({capture:captureView,mine:mineView,missing:missingView,month:monthView,people:peopleView,lists:listsView,training:trainingView}[S.view])();
 }
 
 /* ---------- photo handling ---------- */
@@ -750,6 +751,30 @@ async function listsView(){
   $$('[data-add]',m).forEach(f=>f.onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('options').insert({kind:f.dataset.add,name:$('input',f).value.trim()});done(error)});
   $$('[data-of]',m).forEach(b=>b.onclick=async()=>{const {error}=await sb.from('options').update({active:b.dataset.v==='true'}).eq('id',b.dataset.of);done(error)});
   $('#ac').onsubmit=async e=>{e.preventDefault();const [a,b]=$$('input',e.target);const {error}=await sb.from('categories').insert({name:a.value.trim(),gl_code:b.value.trim()||null});done(error)};
+}
+
+/* ---------- training videos ----------
+   Read-only: the list comes from table training_videos (finance-only rows are hidden by the database),
+   files sit in the private bucket 'training' and play through 1-hour signed links. Videos are managed in Supabase, not here. */
+const fmtLen=s=>s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'';
+async function trainingView(){
+  const m=$('#m');m.className='';m.innerHTML='<div class="card"><span class="spin"></span></div>';
+  const {data,error}=await sb.from('training_videos').select('id,sort,title,description,audience,storage_path,duration_sec').eq('active',true).order('sort');
+  if(error){m.innerHTML=`<div class="note bad">${esc(friendly(error))}</div>`;return}
+  if(!data.length){m.innerHTML='<div class="card"><h2>Training</h2><p class="muted">No videos yet.</p></div>';return}
+  const group=(a,t)=>{const l=data.filter(v=>v.audience===a);return l.length?`<div class="card"><h2>${t}</h2>${l.map(v=>`<div class="item slp-tv" data-tv="${esc(v.id)}" role="button" tabindex="0"><span class="slp-tv-play" aria-hidden="true">▶</span><div class="m"><div class="t">${esc(v.title)}</div>${v.description?`<div class="s">${esc(v.description)}</div>`:''}</div><div class="amt">${fmtLen(v.duration_sec)}</div></div>`).join('')}</div>`:''};
+  m.innerHTML=`<div class="note info">Short how-to videos, about a minute each. Tap one to watch it.</div>${group('all','For everyone')}${group('finance','For finance')}`;
+  $$('[data-tv]',m).forEach(x=>x.onclick=()=>playVideo(data.find(v=>String(v.id)===x.dataset.tv)));
+}
+async function playVideo(v){
+  const w=document.createElement('div');w.className='modal';document.body.append(w);
+  const close=()=>{const vd=$('video',w);if(vd)vd.pause();w.remove()};w.onclick=e=>{if(e.target===w)close()};
+  w.innerHTML=`<div class="slp-tv-box"><h2>${esc(v.title)}</h2><div id="tvb" style="margin:.6rem 0"><span class="spin"></span></div><button class="btn ghost full" id="tvc">Close</button></div>`;
+  $('#tvc',w).onclick=close;
+  const {data,error}=await sb.storage.from('training').createSignedUrl(v.storage_path,3600);
+  if(!w.isConnected)return;
+  if(error||!data?.signedUrl){$('#tvb',w).innerHTML='<div class="note bad">This video isn’t available yet. Try again later.</div>';return}
+  $('#tvb',w).innerHTML=`<video controls autoplay playsinline preload="metadata" src="${esc(data.signedUrl)}"></video>`;
 }
 
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[role=button]'))e.target.click()});
