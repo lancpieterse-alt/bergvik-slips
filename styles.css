@@ -90,3 +90,9 @@ input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
 table.people tbody tr{cursor:pointer}table.people tbody tr:hover,table.people tbody tr:focus{background:var(--blue-lt)}
 table.people tr.sel{background:var(--blue-lt);box-shadow:inset 3px 0 0 var(--blue)}
 .count{display:inline-block;min-width:1.25em;padding:0 .3em;border-radius:999px;background:var(--red);color:#fff;font-size:.72rem;line-height:1.35;text-align:center}
+
+/* Training tab */
+.slp-tv{cursor:pointer}.slp-tv .t{white-space:normal}
+.slp-tv-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.9rem;padding-left:3px}
+.modal>div.slp-tv-box{max-width:960px}
+.slp-tv-box video{width:100%;display:block;border-radius:8px;background:#000;max-height:70dvh}
